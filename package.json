@@ -1,0 +1,7 @@
+{
+  "name": "fridgewise-notifier",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Sends FridgeWise push notifications through Firebase Cloud Messaging",
+  "dependencies": { "firebase-admin": "^12.0.0" }
+}
