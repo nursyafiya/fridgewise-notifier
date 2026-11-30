@@ -75,11 +75,15 @@ async function send(tokens, m) {
     webpush: { headers: { Urgency: 'high', TTL: '86400' } },
     android: { priority: 'high' }
   });
+  console.log(`  "${m.title}": ${res.successCount} accepted by Firebase, ${res.failureCount} failed`);
   const bad = [];
   res.responses.forEach((r, i) => {
-    if (!r.success && r.error && ['messaging/registration-token-not-registered', 'messaging/invalid-registration-token'].includes(r.error.code)) bad.push(tokens[i]);
+    if (!r.success && r.error) {
+      console.log(`  Failure: ${r.error.code} - ${r.error.message}`);
+      if (['messaging/registration-token-not-registered', 'messaging/invalid-registration-token'].includes(r.error.code)) bad.push(tokens[i]);
+    }
   });
-  return bad;
+  return { bad, ok: res.successCount };
 }
 async function main() {
   admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
@@ -103,8 +107,9 @@ async function main() {
     }
     const dead = new Set();
     for (const m of msgs) {
-      (await send(tokens, m)).forEach(t => dead.add(t));
-      sent++;
+      const r = await send(tokens, m);
+      r.bad.forEach(t => dead.add(t));
+      sent += r.ok;
     }
     const upd = { ...extra };
     if (!FORCE) upd.pushLog = log;
