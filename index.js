@@ -4,11 +4,11 @@ const admin = require('firebase-admin');
 
 const FORCE = process.env.FORCE === '1';
 const FUN = [
-  ['Hi! Your fridge is calling 🧊', 'Open me, open me, what’s inside? Come take a peek, it’s quick, no need to hide!'],
+  ['Hi {name}! Your fridge is calling 🧊', 'Open me, open me, what’s inside? Come take a peek, it’s quick, no need to hide!'],
   ['Leftovers say hi 🍛', 'Eat me today, don’t let me go, your wallet will say thank you so!'],
   ['Veggies feeling wilty? 🥬', 'Cook me tonight, make it right, no waste in sight!'],
   ['Sunday fridge check, 2 mins only 😎', 'Scan, tap, done. Save some RM, then relax and chill.'],
-  ['Hai! Peti sejuk panggil you 🧊', 'Jom check, jangan lambat, nanti basi tak sempat!'],
+  ['Hai {name}! Peti sejuk panggil you 🧊', 'Jom check, jangan lambat, nanti basi tak sempat!'],
   ['Nak pergi pasar? 🛒', 'Tengok list dulu, jangan beli dua kali, duit jimat hati happy!'],
   ['Lauk semalam rindu you 🍛', 'Makan sebelum basi, perut kenyang, poket pun happy!'],
   ['Sayur dah layu? 🥬', 'Masak hari ni sebelum terlambat, jangan tunggu esok, nanti merajuk!']
@@ -44,12 +44,12 @@ function expiryMessages(a, log, date, hm) {
       };
     });
 }
-function funMessages(log, hm) {
+function funMessages(log, hm, name) {
   const out = [];
   for (const [from, to] of WINDOWS) {
     if (hm >= from && hm <= to && !log.slots.includes(from) && log.nu < 2) {
       const f = FUN[Math.floor(Math.random() * FUN.length)];
-      out.push({ type: 'nu', title: f[0], body: f[1] });
+      out.push({ type: 'nu', title: f[0].replace(/\{name\}/g, name), body: f[1].replace(/\{name\}/g, name) });
       log.slots.push(from); log.nu++;
     }
   }
@@ -102,7 +102,7 @@ async function main() {
       msgs = [{ type: 'ns', title: 'FridgeWise test', body: 'Push notifications are working. 🎉' }];
     } else {
       const p = planMessages(a, u, log, date, hm);
-      msgs = [...expiryMessages(a, log, date, hm), ...funMessages(log, hm), ...p.msgs];
+      msgs = [...expiryMessages(a, log, date, hm), ...funMessages(log, hm, a.dname || 'there'), ...p.msgs];
       extra = p.extra;
     }
     const dead = new Set();
