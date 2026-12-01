@@ -1,11 +1,11 @@
 // FridgeWise notifier: reads each user's data from Firestore and sends push notifications.
-// Runs every 15 minutes from GitHub Actions (see .github/workflows/notify.yml).
+// Runs on GitHub Actions (see .github/workflows/notify.yml).
 const admin = require('firebase-admin');
 
 const FORCE = process.env.FORCE === '1';
-// Fun nudges: 4 a day, one per time slot. The exact time is random inside each slot,
-// and the message is random too (never the same one as the day before in that slot).
-// {name} becomes the user's nickname.
+// Fun nudges: up to 4 a day. {name} becomes the user's nickname.
+// Each slot is a time of day with 6 messages. The 'from' and 'to' times decide
+// where the random send time of each nudge is picked.
 const SLOTS = [
   { from: '09:00', to: '11:30', msgs: [
     ['Good morning {name}! ☀️', 'Quick peek at the fridge before you go. Anything to use up today?'],
@@ -70,30 +70,36 @@ function expiryMessages(a, log, date, hm) {
       };
     });
 }
+const LATEST = '21:30';   // no fun nudges after this time
+const MIN_GAP = 90;       // at least 90 minutes between two fun nudges
+const mins = t => parseInt(t.slice(0, 2), 10) * 60 + parseInt(t.slice(3), 10);
 function pickTime(slot) { // a random time inside the slot, leaving 20 minutes before the end
-  const m = t => parseInt(t.slice(0, 2), 10) * 60 + parseInt(t.slice(3), 10);
-  const a = m(slot.from), b = Math.max(a, m(slot.to) - 20);
+  const a = mins(slot.from), b = Math.max(a, mins(slot.to) - 20);
   const x = a + Math.floor(Math.random() * (b - a + 1));
   return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0');
 }
+// The 1st nudge of the day becomes due at its random time, the 2nd at its time, and so on.
+// If GitHub runs late, the nudge is simply sent at the next run (it is never skipped),
+// using a message that fits the time of day when it is actually sent.
 function funMessages(log, hm, name, lastPick) {
-  const out = [];
   log.targets = log.targets || {};
   log.picks = log.picks || {};
+  log.slots = log.slots || [];
   lastPick = lastPick || {};
-  for (let n = 0; n < SLOTS.length; n++) {
-    const slot = SLOTS[n], key = 's' + n;
-    if (!log.targets[key]) log.targets[key] = pickTime(slot);
-    if (hm >= log.targets[key] && hm <= slot.to && !log.slots.includes(slot.from)) {
-      let i;
-      do { i = Math.floor(Math.random() * slot.msgs.length); } while (slot.msgs.length > 1 && i === lastPick[key]);
-      const f = slot.msgs[i];
-      out.push({ type: 'nu', title: f[0].replace(/\{name\}/g, name), body: f[1].replace(/\{name\}/g, name) });
-      log.slots.push(slot.from); log.nu++; log.picks[key] = i;
-      break;   // never send two fun nudges in the same run
-    }
-  }
-  return out;
+  const n = log.nu || 0;
+  if (n >= SLOTS.length) return [];
+  const key = 's' + n;
+  if (!log.targets[key]) log.targets[key] = pickTime(SLOTS[n]);
+  if (hm < log.targets[key] || hm > LATEST) return [];
+  if (log.last && mins(hm) - mins(log.last) < MIN_GAP) return [];
+  let pi = 0;
+  SLOTS.forEach((sl, k) => { if (hm >= sl.from) pi = k; });
+  const pool = SLOTS[pi].msgs, pk = 's' + pi;
+  let i;
+  do { i = Math.floor(Math.random() * pool.length); } while (pool.length > 1 && i === lastPick[pk]);
+  const f = pool[i];
+  log.nu = n + 1; log.last = hm; log.picks[pk] = i; log.slots.push(SLOTS[pi].from);
+  return [{ type: 'nu', title: f[0].replace(/\{name\}/g, name), body: f[1].replace(/\{name\}/g, name) }];
 }
 function planMessages(a, u, log, date, hm) {
   if (log.ns >= 1 || hm < '10:00' || hm > '20:00') return { msgs: [], extra: {} };
