@@ -3,17 +3,43 @@
 const admin = require('firebase-admin');
 
 const FORCE = process.env.FORCE === '1';
-const FUN = [
-  ['Hi {name}! Your fridge is calling 🧊', 'Open me, open me, what’s inside? Come take a peek, it’s quick, no need to hide!'],
-  ['Leftovers say hi 🍛', 'Eat me today, don’t let me go, your wallet will say thank you so!'],
-  ['Veggies feeling wilty? 🥬', 'Cook me tonight, make it right, no waste in sight!'],
-  ['Sunday fridge check, 2 mins only 😎', 'Scan, tap, done. Save some RM, then relax and chill.'],
-  ['Hai {name}! Peti sejuk panggil you 🧊', 'Jom check, jangan lambat, nanti basi tak sempat!'],
-  ['Nak pergi pasar? 🛒', 'Tengok list dulu, jangan beli dua kali, duit jimat hati happy!'],
-  ['Lauk semalam rindu you 🍛', 'Makan sebelum basi, perut kenyang, poket pun happy!'],
-  ['Sayur dah layu? 🥬', 'Masak hari ni sebelum terlambat, jangan tunggu esok, nanti merajuk!']
+// Fun nudges: 4 a day, one per time slot. The exact time is random inside each slot,
+// and the message is random too (never the same one as the day before in that slot).
+// {name} becomes the user's nickname.
+const SLOTS = [
+  { from: '09:00', to: '10:30', msgs: [
+    ['Good morning {name}! ☀️', 'Quick peek at the fridge before you go. Anything to use up today?'],
+    ['Selamat pagi {name}! 🍳', 'Sarapan apa hari ni? Check peti dulu, jangan lupa yang nak expired!'],
+    ['Rise and shine {name}!', 'Eat what’s expiring first, save some RM, start the day right!'],
+    ['Morning {name}! ☕', 'Coffee in hand, fridge in sight, check it now and do it right!'],
+    ['Pagi {name}! 🌤️', 'Sebelum keluar, jenguk peti. Makanan nak luput jangan lupa habiskan!'],
+    ['New day, new plan 🍞', 'What’s the oldest thing in your fridge, {name}? Eat that first today!']
+  ] },
+  { from: '12:30', to: '14:00', msgs: [
+    ['Lunch time, {name}! 🍛', 'Leftovers say hi! Eat me today, don’t let me go, your wallet will say thank you so!'],
+    ['Dah lunch ke {name}? 😋', 'Lauk semalam rindu you. Makan sebelum basi, perut kenyang, poket pun happy!'],
+    ['Hi {name}! Your fridge is calling 🧊', 'Open me, open me, what’s inside? Come take a peek, it’s quick, no need to hide!'],
+    ['Lunch break, {name}! 🍱', 'Skip the takeaway if there’s food at home. Fridge first, then decide!'],
+    ['Tengah lapar ke {name}? 🍜', 'Tengok peti dulu, mungkin ada lauk tunggu. Jimat duit, jimat hati!'],
+    ['Midday check ✅', '{name}, one look at your fridge now means less waste tonight!']
+  ] },
+  { from: '16:00', to: '17:30', msgs: [
+    ['Heading home, {name}? 🛒', 'Check your grocery list first. Don’t buy twice, saving RM is nice!'],
+    ['Nak singgah pasar? 🛒', 'Tengok list dulu {name}, jangan beli dua kali, duit jimat hati happy!'],
+    ['Veggies feeling wilty? 🥬', 'Cook me tonight, make it right, no waste in sight!'],
+    ['Before you shop, {name} 🛍️', 'Open the app, check the list, then buy. Don’t buy twice, be wise!'],
+    ['Balik kerja nanti 🛵', 'Sayur dengan lauk dah ada ke {name}? Check dulu sebelum beli lagi!'],
+    ['Snack time? 🍪', '{name}, is there something in the fridge that needs saving? Take a look!']
+  ] },
+  { from: '19:00', to: '21:00', msgs: [
+    ['Dinner plan, {name}? 🍽️', 'Use what’s expiring first. Scan, tap, done. Less waste, more taste!'],
+    ['Malam ni masak apa? 🍲', 'Sayur dah layu? Masak hari ni {name}, jangan tunggu esok, nanti merajuk!'],
+    ['Quick fridge check 😎', 'Two minutes only, {name}. Then relax and chill.'],
+    ['Dinner time, {name}! 🍛', 'Cook what’s about to expire. Less waste, more taste!'],
+    ['Dah makan malam? 🥘', 'Habiskan lauk yang nak luput dulu {name}, esok kita mula fresh!'],
+    ['Evening wrap-up 🌙', 'Quick scan before bed, {name}: anything expiring tomorrow? Plan it now!']
+  ] }
 ];
-const WINDOWS = [['12:30', '15:00'], ['19:00', '21:30']];   // local time windows for the 2 fun nudges a day
 
 function localParts(tz, now) {
   const f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -44,13 +70,27 @@ function expiryMessages(a, log, date, hm) {
       };
     });
 }
-function funMessages(log, hm, name) {
+function pickTime(slot) { // a random time inside the slot, leaving 20 minutes before the end
+  const m = t => parseInt(t.slice(0, 2), 10) * 60 + parseInt(t.slice(3), 10);
+  const a = m(slot.from), b = Math.max(a, m(slot.to) - 20);
+  const x = a + Math.floor(Math.random() * (b - a + 1));
+  return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0');
+}
+function funMessages(log, hm, name, lastPick) {
   const out = [];
-  for (const [from, to] of WINDOWS) {
-    if (hm >= from && hm <= to && !log.slots.includes(from) && log.nu < 2) {
-      const f = FUN[Math.floor(Math.random() * FUN.length)];
+  log.targets = log.targets || {};
+  log.picks = log.picks || {};
+  lastPick = lastPick || {};
+  for (let n = 0; n < SLOTS.length; n++) {
+    const slot = SLOTS[n], key = 's' + n;
+    if (!log.targets[key]) log.targets[key] = pickTime(slot);
+    if (hm >= log.targets[key] && hm <= slot.to && !log.slots.includes(slot.from)) {
+      let i;
+      do { i = Math.floor(Math.random() * slot.msgs.length); } while (slot.msgs.length > 1 && i === lastPick[key]);
+      const f = slot.msgs[i];
       out.push({ type: 'nu', title: f[0].replace(/\{name\}/g, name), body: f[1].replace(/\{name\}/g, name) });
-      log.slots.push(from); log.nu++;
+      log.slots.push(slot.from); log.nu++; log.picks[key] = i;
+      break;   // never send two fun nudges in the same run
     }
   }
   return out;
@@ -95,15 +135,15 @@ async function main() {
     if (!tokens.length) continue;
     const a = u.app || {};
     const { date, hm } = localParts(u.tz || 'Asia/Kuala_Lumpur', new Date());
-    const log = u.pushLog && u.pushLog.date === date ? u.pushLog : { date, exp: [], nu: 0, ns: 0, slots: [] };
+    const log = u.pushLog && u.pushLog.date === date ? u.pushLog : { date, exp: [], nu: 0, ns: 0, slots: [], targets: {}, picks: {} };
     log.slots = log.slots || [];
     let msgs = [], extra = {};
     if (FORCE) {
       msgs = [{ type: 'ns', title: 'FridgeWise test', body: 'Push notifications are working. 🎉' }];
     } else {
       const p = planMessages(a, u, log, date, hm);
-      msgs = [...expiryMessages(a, log, date, hm), ...funMessages(log, hm, a.dname || 'there'), ...p.msgs];
-      extra = p.extra;
+      msgs = [...expiryMessages(a, log, date, hm), ...funMessages(log, hm, a.dname || 'there', u.lastPick), ...p.msgs];
+      extra = { ...p.extra, lastPick: { ...(u.lastPick || {}), ...(log.picks || {}) } };
     }
     const dead = new Set();
     for (const m of msgs) {
