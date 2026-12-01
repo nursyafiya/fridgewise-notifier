@@ -7,7 +7,7 @@ const FORCE = process.env.FORCE === '1';
 // and the message is random too (never the same one as the day before in that slot).
 // {name} becomes the user's nickname.
 const SLOTS = [
-  { from: '09:00', to: '10:30', msgs: [
+  { from: '09:00', to: '11:30', msgs: [
     ['Good morning {name}! ☀️', 'Quick peek at the fridge before you go. Anything to use up today?'],
     ['Selamat pagi {name}! 🍳', 'Sarapan apa hari ni? Check peti dulu, jangan lupa yang nak expired!'],
     ['Rise and shine {name}!', 'Eat what’s expiring first, save some RM, start the day right!'],
@@ -15,7 +15,7 @@ const SLOTS = [
     ['Pagi {name}! 🌤️', 'Sebelum keluar, jenguk peti. Makanan nak luput jangan lupa habiskan!'],
     ['New day, new plan 🍞', 'What’s the oldest thing in your fridge, {name}? Eat that first today!']
   ] },
-  { from: '12:30', to: '14:00', msgs: [
+  { from: '12:30', to: '14:30', msgs: [
     ['Lunch time, {name}! 🍛', 'Leftovers say hi! Eat me today, don’t let me go, your wallet will say thank you so!'],
     ['Dah lunch ke {name}? 😋', 'Lauk semalam rindu you. Makan sebelum basi, perut kenyang, poket pun happy!'],
     ['Hi {name}! Your fridge is calling 🧊', 'Open me, open me, what’s inside? Come take a peek, it’s quick, no need to hide!'],
@@ -23,7 +23,7 @@ const SLOTS = [
     ['Tengah lapar ke {name}? 🍜', 'Tengok peti dulu, mungkin ada lauk tunggu. Jimat duit, jimat hati!'],
     ['Midday check ✅', '{name}, one look at your fridge now means less waste tonight!']
   ] },
-  { from: '16:00', to: '17:30', msgs: [
+  { from: '16:00', to: '18:00', msgs: [
     ['Heading home, {name}? 🛒', 'Check your grocery list first. Don’t buy twice, saving RM is nice!'],
     ['Nak singgah pasar? 🛒', 'Tengok list dulu {name}, jangan beli dua kali, duit jimat hati happy!'],
     ['Veggies feeling wilty? 🥬', 'Cook me tonight, make it right, no waste in sight!'],
@@ -31,7 +31,7 @@ const SLOTS = [
     ['Balik kerja nanti 🛵', 'Sayur dengan lauk dah ada ke {name}? Check dulu sebelum beli lagi!'],
     ['Snack time? 🍪', '{name}, is there something in the fridge that needs saving? Take a look!']
   ] },
-  { from: '19:00', to: '21:00', msgs: [
+  { from: '19:00', to: '21:30', msgs: [
     ['Dinner plan, {name}? 🍽️', 'Use what’s expiring first. Scan, tap, done. Less waste, more taste!'],
     ['Malam ni masak apa? 🍲', 'Sayur dah layu? Masak hari ni {name}, jangan tunggu esok, nanti merajuk!'],
     ['Quick fridge check 😎', 'Two minutes only, {name}. Then relax and chill.'],
